@@ -1,24 +1,37 @@
-# Brasa Tattoo 5.2 — Studio Manager
+# Brasa Tattoo 5.3 — atualização do estúdio
 
-Atualização do Brasa Tattoo 5.0: interface editorial com hero fotográfico, galeria de trabalhos reais, menus e acesso explícito ao painel `/admin`. React, TypeScript, Vite e Supabase. Não foram inventadas promoções, valores, clientes ou trabalhos.
+**Não publique automaticamente antes de configurar as variáveis do Worker.** Esta versão parte da 5.2 e não altera contas, galeria, preços ou dados existentes. A rota pública passa a depender de Turnstile e de uma chave privada no Worker. O endereço atual é mantido.
 
-## Atualização do projeto existente 5.1 para 5.2
-1. No Supabase Brasa_Tatto, execute somente `supabase/003_requests.sql` no SQL Editor. Não execute novamente 001 ou 002. O script cria uma tabela e funções, sem apagar registros existentes.
-2. Extraia a versão 5.2, copie para o repositório existente, faça commit e push. Mantenha as variáveis de build, contas e URL Workers já configuradas.
-3. Quando o Cloudflare indicar build bem-sucedido, teste em janela anônima: envie um pedido fictício com telefone de teste autorizado, data futura e consentimento. Confira o protocolo e **não abra o WhatsApp**. No admin, em Gestão do estúdio > Solicitações, atualize a lista e procure o mesmo protocolo.
-4. Salve o orçamento, verifique a aba Orçamentos (impressão/PDF), confirme uma data e horário futuros com duração, e verifique a Agenda. Teste duas sessões com conflito: a segunda deve falhar sem conversão parcial. Teste a recusa em outro pedido. Confira que um usuário não autorizado não lê solicitações. Remova dados de teste antes da entrega usando o SQL Editor, com cuidado com referências.
-5. Só depois de validar, oferecer um novo endereço Pages/domínio e atualizar URLs do Auth, se necessário.
+## Implantação no projeto existente 5.2 (ordem obrigatória)
 
-A confirmação não envia WhatsApp automaticamente: o artista pode enviar a mensagem pelo botão do painel. Nenhuma reserva é automática. A migração não implementa CAPTCHA, limitação anti-spam, anexos privados, notificações ou política completa de retenção/exclusão: revisar antes do uso público em escala. O formulário pede consentimento específico para o orçamento. Não use para dados de saúde. Nenhuma mudança foi aplicada ao Supabase real nem publicada nesta entrega.
+1. Cloudflare > Turnstile: crie um widget em modo Managed. Autorize o hostname atual do Worker (`brasa-tatto.andrey-vicent2409.workers.dev`, sem `https://`). Guarde a sitekey e a secret key. Ao mudar o domínio, adicione também o novo hostname ao widget.
+2. Cloudflare > Workers & Pages > Worker existente > Settings > Variables and Secrets: configure as **variáveis de execução**, não apenas as de build, conforme tabela. Use Secret para as duas chaves privadas. Nunca cole a chave privada no GitHub, no frontend, em `.env` VITE_ ou em mensagens. Não altere as variáveis VITE_SUPABASE existentes do build.
 
-## Atualizar o GitHub Desktop / Cloudflare Workers
-1. Extraia o ZIP e copie seu conteúdo para a pasta local do repositório `Brasa_Tatto` existente, substituindo os arquivos de mesmo nome. Não substitua `.git` ou `.env` local. Não envie o ZIP ao GitHub.
-2. Confirme que **não existe** `public/_redirects` (nem outro `_redirects` na saída de build). A configuração `wrangler.jsonc` já fornece fallback de SPA.
-3. Commit e Push origin. Mantenha o Worker existente `brasa-tatto`, build `npm run build`, deploy `npx wrangler deploy`, raiz `/`.
-4. Após o deploy, teste a home, a galeria, o formulário WhatsApp e `/admin`. O painel fica bloqueado até configurar o Supabase. Não há senha padrão nem cadastro público de administradores.
+| Nome | Tipo | Valor |
+| --- | --- | --- |
+| TURNSTILE_SITE_KEY | Texto | Sitekey pública do widget |
+| TURNSTILE_SECRET_KEY | Secret | Secret key do widget |
+| SUPABASE_URL | Texto | URL do projeto existente (https://...supabase.co) |
+| SUPABASE_SERVER_KEY | Secret | Chave Secret `sb_secret_...` do projeto Supabase (ou chave legada service_role, se necessário) |
+
+3. Extraia este ZIP. Copie **seu conteúdo**, não o ZIP, para o repositório existente. Não substitua `.git` nem `.env`. Confira que não há `public/_redirects`. Mantenha o Worker `brasa-tatto`, build `npm run build`, deploy `npx wrangler deploy` e raiz `/`. Faça commit e push após configurar os segredos. `wrangler.jsonc` adiciona a rota `/api/*`, preserva variáveis de runtime do painel com `keep_vars` e ativa rate limit de 8 tentativas por minuto por IP (limite aproximado por localização Cloudflare; namespace 5301, altere se já usado por outro binding da conta).
+4. Após build e deploy bem-sucedidos, abra `/api/request-config` no endereço atual. Deve retornar somente `siteKey`. Abra o site em janela anônima e envie um orçamento fictício com telefone autorizado. Valide o Turnstile, confira o protocolo, não envie o WhatsApp, verifique se o pedido aparece em **Solicitações** no admin. Neste momento, o caminho antigo direto ao Supabase ainda existe.
+5. **Somente após o teste acima passar**, execute `supabase/004_security.sql` no SQL Editor do projeto existente. Isso retira o acesso direto à função de envio de visitantes/autenticados e mantém apenas a role de serviço. Não execute novamente 001, 002 ou 003. Em caso de rollback para a 5.2, restaure a permissão anterior somente se aceitar que o formulário ficará novamente sem antispam. O site antigo em cache deve ser recarregado.
+6. Repita o teste do formulário após a migração. Confirme também que chamadas diretas à RPC com a chave pública falham, token ausente/inválido não gera pedido e usuário não autorizado não vê dados. Confira login, saída, recuperação de senha e conteúdo publicado. Teste orçamento, impressão/PDF, recusa e confirmação de sessão com data futura. Verifique duas sessões sobrepostas (a segunda deve falhar). Remova registros fictícios com cuidado antes de entregar.
+7. Por último, trate o endereço sem o identificador da conta. O novo domínio deve atender tanto a SPA quanto o backend `/api/*`; não basta publicar a pasta dist no Pages. Se usar Pages, será necessário adaptar a função do Worker, secrets e rate limit. Atualize o hostname permitido do Turnstile, a Site URL e redirect URLs de recuperação do Supabase. Não desative o endereço atual antes de testar o novo.
+
+## Verificação realizada e limites
+
+- `npm test`: testes simulados da API e do fuso. Não efetuam chamadas ao banco ou à conta real.
+- Sintaxe TS/TSX verificada por transpileModule; build integral não executado porque o registro npm estava inacessível. A publicação e os testes de navegador e banco continuam obrigatórios.
+- Painel abre em Solicitações, com contador de pendências, atualização a cada 20 segundos enquanto visível e filtros de estado. Não envia notificações push fora do painel. A lógica de exclusão de intervalos da migração 002 continua ativa.
+- Turnstile exige validação no servidor, hostname e action. Rate limit é complementar, não bloqueia todo abuso. As chaves de servidor têm privilégios elevados: mantenha-as restritas ao Worker.
+- Impressão/PDF existente foi preservada sem redesign. Não foram configurados chaves reais, SQL, deploy ou novo domínio neste pacote.
+
+Referências: https://developers.cloudflare.com/turnstile/get-started/server-side-validation/ ; https://developers.cloudflare.com/workers/static-assets/binding/ ; https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ ; https://supabase.com/docs/guides/database/functions
 
 ## Supabase (configuração inicial para projetos novos)
-- Crie um projeto Free separado. Execute, nesta ordem, `supabase/001_cms.sql` e `supabase/002_studio.sql` **uma vez** no SQL Editor de um banco novo. Não execute 001 novamente se já instalado: contém policies com nomes fixos.
+- Crie um projeto Free separado. Execute, nesta ordem, `supabase/001_cms.sql`, `supabase/002_studio.sql` e `supabase/003_requests.sql` **uma vez** no SQL Editor de um banco novo. Não execute 001 novamente se já instalado: contém policies com nomes fixos.
 - No Auth, desabilite cadastro público e configure o domínio do Worker como Site URL. Adicione `https://brasa-tatto.andrey-vicent2409.workers.dev/admin?recover=1` à lista de redirects permitidos. Configure SMTP e teste recuperação. Convide Werlley com o e-mail dele, autorizando seu UUID em `public.studio_admins` conforme comentário do SQL. Não exponha chave secret/service_role, senha do banco nem credenciais SMTP no frontend.
 - Cloudflare Worker > Settings > Builds: adicione as variáveis de build `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` (somente chave pública/anon), depois faça novo deploy. O Vite incorpora essas variáveis durante a compilação.
 - Entre em `/admin` com o usuário autorizado. Publique o conteúdo inicial; futuras alterações no CMS não requerem redeploy.
