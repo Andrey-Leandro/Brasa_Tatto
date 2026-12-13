@@ -1,0 +1,10 @@
+export type Section = 'hero'|'portfolio'|'about'|'promotions'|'flash'|'booking'|'location';
+export type Photo = {id:string;title:string;category:string;image:string;visible:boolean};
+export type Offer = {id:string;title:string;description:string;price:number|null;image:string;visible:boolean;expires:string};
+export type Content = {headline:string;heroImage:string;bio:string;artistImage:string;categories:string[];sections:{id:Section;visible:boolean}[];photos:Photo[];promotions:Offer[];flash:Offer[]};
+export const labels:Record<Section,string>={hero:'Início',portfolio:'Portfólio',about:'O artista',promotions:'Promoções',flash:'Flash tattoos',booking:'Orçamento',location:'Localização'};
+export const base:Content={headline:'A arte fica na pele.',heroImage:'/assets/images/6933.webp',bio:'Werlley Nascimento é o artista à frente da Brasa Tattoo, em Carapicuíba. Com foco em Blackwork e Realismo, cada criação parte de uma conversa sobre o que você quer levar na pele.',artistImage:'/assets/images/6930.webp',categories:['Realismo','Blackwork','Fine Line','Ilustrativo'],sections:['hero','portfolio','about','promotions','flash','booking','location'].map(id=>({id:id as Section,visible:true})),photos:[['6927','Leão e flores','Ilustrativo'],['6926','Felino coroado','Realismo'],['6931','Olhar felino','Realismo'],['6933','Onça e flores','Realismo'],['6932','Águia e rosto mitológico','Blackwork'],['6934','Composição de querubins','Realismo'],['6935','Peixes em traços finos','Fine Line'],['6936','Floral ornamental','Blackwork'],['6929','Cão em preto e cinza','Realismo']].map(([id,title,category])=>({id,title,category,image:`/assets/images/${id}.webp`,visible:true})),promotions:[],flash:[]};
+export const money=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+export const whatsapp=(message:string)=>`https://wa.me/5511958087575?text=${encodeURIComponent(message)}`;
+export const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
+export function active(offer:Offer){return offer.visible&&(!offer.expires||offer.expires>=today());}
